@@ -30,9 +30,12 @@ const SPC_CUTOFF = '2026-03-27'
 
 interface DashboardStats {
   totalRevenue: number
+  grossRevenue: number
+  refundedAmount: number
   activeMembers: number
   trialMembers: number
   totalTransactions: number
+  avgTicket: number
   qualifiedCalls: number
   wonDeals: number
   mrr: number
@@ -67,7 +70,7 @@ export default function DashboardPage() {
           supabase
             .from('transactions')
             .select('*')
-            .in('status', ['completed', 'recovered'])
+            .in('status', ['completed', 'recovered', 'refunded'])
             .gte('date', from)
             .lte('date', to)
             .order('date', { ascending: false }),
@@ -88,7 +91,15 @@ export default function DashboardPage() {
       const allCancelsThisMonth: { id: string; trial_cancel: boolean | null; cancelled_at: string | null }[] = cancelsResult.data ?? []
       const paidCancelsThisMonth = allCancelsThisMonth.filter((c) => c.trial_cancel !== true)
 
-      const totalRevenue = transactions.reduce((s, t) => s + t.cost, 0)
+      // Revenue formula matching /sales: (completed + recovered) − refunded
+      const activeTx = transactions.filter((t) => t.status === 'completed' || t.status === 'recovered')
+      const refundedTx = transactions.filter((t) => t.status === 'refunded')
+      const grossRevenue = activeTx.reduce((s, t) => s + (Number(t.cost) || 0), 0)
+      const refundedAmount = refundedTx.reduce((s, t) => s + (Number(t.cost) || 0), 0)
+      const totalRevenue = grossRevenue - refundedAmount
+      const avgTicket = activeTx.filter((t) => (Number(t.cost) || 0) > 0).length > 0
+        ? grossRevenue / activeTx.filter((t) => (Number(t.cost) || 0) > 0).length
+        : 0
       const activeMembers = members.filter((m) => m.status === 'active').length
       const trialMembers = members.filter((m) => m.status === 'trial').length
       const qualifiedCalls = setterReports.reduce((s, r) => s + (r.qualified_calls ?? 0), 0)
@@ -119,9 +130,13 @@ export default function DashboardPage() {
         : 0
 
       const dailyMap: Record<string, number> = {}
-      transactions.forEach((t) => {
+      activeTx.forEach((t) => {
         const d = formatShortDate(t.date)
-        dailyMap[d] = (dailyMap[d] ?? 0) + t.cost
+        dailyMap[d] = (dailyMap[d] ?? 0) + (Number(t.cost) || 0)
+      })
+      refundedTx.forEach((t) => {
+        const d = formatShortDate(t.date)
+        dailyMap[d] = (dailyMap[d] ?? 0) - (Number(t.cost) || 0)
       })
       const dailyRevenue = Object.entries(dailyMap)
         .map(([date, revenue]) => ({ label: date, revenue }))
@@ -129,9 +144,12 @@ export default function DashboardPage() {
 
       setStats({
         totalRevenue,
+        grossRevenue,
+        refundedAmount,
         activeMembers,
         trialMembers,
-        totalTransactions: transactions.length,
+        totalTransactions: activeTx.length,
+        avgTicket,
         qualifiedCalls,
         wonDeals,
         mrr,
@@ -165,7 +183,7 @@ export default function DashboardPage() {
           <KPICard
             title="Monthly Revenue"
             value={loading ? '—' : formatCurrency(stats?.totalRevenue ?? 0)}
-            subtitle="current month"
+            subtitle={loading ? 'current month' : `Bruto ${formatCurrency(stats?.grossRevenue ?? 0)} · Reembolsos −${formatCurrency(stats?.refundedAmount ?? 0)}`}
             icon={<DollarSign className="h-4 w-4" />}
             loading={loading}
           />
@@ -218,7 +236,7 @@ export default function DashboardPage() {
               <CardContent className="space-y-4">
                 {[
                   { label: 'Total Transactions', value: stats?.totalTransactions ?? 0 },
-                  { label: 'Avg Ticket', value: stats && stats.totalTransactions > 0 ? formatCurrency(stats.totalRevenue / stats.totalTransactions) : '—' },
+                  { label: 'Avg Ticket', value: stats && stats.avgTicket > 0 ? formatCurrency(stats.avgTicket) : '—' },
                   { label: 'Qualified Calls', value: stats?.qualifiedCalls ?? 0 },
                   { label: 'Won Deals', value: stats?.wonDeals ?? 0 },
                   { label: 'Free Trials', value: stats?.trialMembers ?? 0 },
