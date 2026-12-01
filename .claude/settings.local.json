@@ -107,7 +107,13 @@
       "Bash(node -e \"console.log\\(process.version\\)\")",
       "Bash(git:*)",
       "Read(//Users/federicoalarconu/**)",
-      "Read(//Users/federicoalarconu/Desktop/**)"
+      "Read(//Users/federicoalarconu/Desktop/**)",
+      "Bash(cat /Users/federicoalarconu/hic-dashboard/app/\\\\\\(auth\\\\\\)/sales/page.tsx)",
+      "Bash(do if:*)",
+      "Bash(then echo:*)",
+      "Bash(fi)",
+      "Bash(source .env.local)",
+      "Bash(kill 14603)"
     ]
   }
 }

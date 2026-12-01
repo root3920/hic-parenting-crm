@@ -23,6 +23,8 @@ import { PageTransition } from '@/components/motion/PageTransition'
 import { KPICardGrid } from '@/components/motion/KPICardGrid'
 import { AnimatedTableRow, rowVariants } from '@/components/motion/AnimatedTableRow'
 import Link from 'next/link'
+import { useProfile } from '@/hooks/useProfile'
+import { ValueLadderEscalation } from '@/components/dashboard/ValueLadderEscalation'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,6 +55,8 @@ const chartVariants = {
 
 export default function DashboardPage() {
   const supabase = useMemo(() => createClient(), [])
+  const { profile } = useProfile()
+  const isAdmin = profile?.role === 'admin'
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -384,6 +388,13 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Value Ladder Escalation — admin only */}
+        {isAdmin && (
+          <div className="mt-6">
+            <ValueLadderEscalation />
+          </div>
+        )}
       </div>
     </PageTransition>
   )
